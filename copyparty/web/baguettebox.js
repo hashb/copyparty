@@ -39,7 +39,7 @@ window.baguetteBox = (function () {
         re_i = APPLE ?
             /^[^?]+\.(a?png|avif|bmp|gif|hei[cf]s?|jfif|jpe?g|jxl|svg|tiff?|webp)(\?|$)/i :
             /^[^?]+\.(a?png|avif|bmp|gif|jfif|jpe?g|jxl|svg|tiff?|webp)(\?|$)/i,
-        re_v = /^[^?]+\.(webm|mkv|mp4|m4v|mov)(\?|$)/i,
+        re_v = /^[^?]+\.(webm|mkv|mp4|m4v|mov|avi|flv|wmv|asf|ogm|ogv|rm|ts|mts|vob|nut|mpg|mpeg|3gp)(\?|$)/i,
         re_cbz = /^[^?]+\.(cbz)(\?|$)/i,
         anims = ['slideIn', 'fadeIn', 'none'],
         data = {},  // all galleries
@@ -865,12 +865,19 @@ window.baguetteBox = (function () {
     }
 
     function lerr() {
-        var t;
+        var src, t;
         try {
-            t = this.getAttribute('src');
-            t = uricom_dec(t.split('/').pop().split('?')[0]);
+            src = this.getAttribute('src');
+            t = uricom_dec(src.split('/').pop().split('?')[0]);
         }
         catch (ex) { }
+
+        if (this.tagName === 'VIDEO' && window.have_vcode && src && src.indexOf('th=mp4') === -1) {
+            var xsrc = addq(src, 'th=mp4');
+            console.log('bb-retry-vcode', xsrc);
+            this.setAttribute('src', xsrc);
+            return;
+        }
 
         t = 'Failed to open ' + (t?t:'file');
         console.log('bb-ded', t);
@@ -910,6 +917,9 @@ window.baguetteBox = (function () {
                 imageElement.getAttribute('data-caption') || imageElement.title;
 
         imageSrc = addq(imageSrc, 'cache');
+
+        if (is_vid && window.mpl && mpl.vcode)
+            imageSrc = mpl.vcode(imageSrc);
 
         if (is_vid && index != currentIndex)
             return;  // no preload

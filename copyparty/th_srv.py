@@ -56,6 +56,7 @@ TH_CH = {"j": "jpg", "p": "png", "w": "webp", "x": "jxl"}
 
 EXTS_TH = set(["jpg", "webp", "jxl", "png"])
 EXTS_AC = set(["opus", "owa", "caf", "mp3", "flac", "wav"])
+EXTS_VC = set(["mp4"])
 EXTS_SPEC_SAFE = set("aif aiff flac mp3 opus wav".split())
 
 PTN_TS = re.compile("^-?[0-9a-f]{8,10}$")
@@ -242,6 +243,8 @@ def thumb_path(histpath: str, rem: str, mtime: float, fmt: str, ffa: set[str]) -
 
     if fmt in EXTS_AC:
         cat = "ac"
+    elif fmt in EXTS_VC:
+        cat = "vc"
     else:
         fmt = TH_CH[fmt[:1]]
         cat = "th"
@@ -448,23 +451,35 @@ class ThumbSrv(object):
             ret.append("%s(%s)\n" % (zs, vn.flags.get(zs)))
         return "".join(ret)
 
+    def volcfgv(self, vn: VFS) -> str:
+        ret = []
+        zs = "q_vid"
+        for zs in zs.split(" "):
+            ret.append("%s(%s)\n" % (zs, getattr(self.args, zs)))
+        zs = "vconvt"
+        for zs in zs.split(" "):
+            ret.append("%s(%s)\n" % (zs, vn.flags.get(zs)))
+        return "".join(ret)
+
     def writevolcfg(self, histpath: str) -> None:
         try:
             bos.stat(os.path.join(histpath, "th", "cfg.txt"))
             bos.stat(os.path.join(histpath, "ac", "cfg.txt"))
+            bos.stat(os.path.join(histpath, "vc", "cfg.txt"))
             return
         except:
             pass
-        cfgi = cfga = ""
+        cfgi = cfga = cfgv = ""
         for vn in self.asrv.vfs.all_vols.values():
             if vn.histpath == histpath:
                 cfgi = self.volcfgi(vn)
                 cfga = self.volcfga(vn)
+                cfgv = self.volcfgv(vn)
                 break
-        t = "writing thumbnailer-config %d,%d to %s"
-        self.log(t % (len(cfgi), len(cfga), histpath))
+        t = "writing thumbnailer-config %d,%d,%d to %s"
+        self.log(t % (len(cfgi), len(cfga), len(cfgv), histpath))
         chmod = bos.MKD_700 if self.args.free_umask else bos.MKD_755
-        for cfg, cat in ((cfgi, "th"), (cfga, "ac")):
+        for cfg, cat in ((cfgi, "th"), (cfga, "ac"), (cfgv, "vc")):
             bos.makedirs(os.path.join(histpath, cat), vf=chmod)
             with open(os.path.join(histpath, cat, "cfg.txt"), "wb") as f:
                 f.write(cfg.encode("utf-8"))
@@ -510,12 +525,15 @@ class ThumbSrv(object):
                 want_wav = tex == "wav"
                 want_png = tex == "png"
                 want_au = want_mp3 or want_opus or want_flac or want_wav
+                want_vc = tex in EXTS_VC
                 for lib in self.args.th_dec:
                     can_au = lib == "ff" and (
                         ext in self.fmt_ffa or ext in self.fmt_ffv
                     )
 
-                    if lib == "pil" and ext in self.fmt_pil and tex in self.fmt_pil:
+                    if want_vc and lib == "ff" and ext in self.fmt_ffv:
+                        funs.append(self.conv_mp4)
+                    elif lib == "pil" and ext in self.fmt_pil and tex in self.fmt_pil:
                         funs.append(self.conv_pil)
                     elif lib == "vips" and ext in self.fmt_vips:
                         funs.append(self.conv_vips)
@@ -1125,6 +1143,56 @@ class ThumbSrv(object):
         # fmt: on
         self._run_ff(cmd, vn, "aconvt", oom=300)
 
+    def conv_mp4(self, abspath: str, tpath: str, fmt: str, vn: VFS) -> None:
+        if self.args.no_vcode or not self.args.q_vid:
+            raise Exception("disabled in server config")
+
+        self.wait4ram(0.2, tpath)
+        tags, _, _, _ = ffprobe(abspath, int(vn.flags.get("vconvt", 1800) / 2))
+        if ".dur" not in tags and "vc" not in tags:
+            raise Exception("not video")
+
+        sz_mb = bos.path.getsize(abspath) / (1024 * 1024)
+        if sz_mb > self.args.vc_maxmb:
+            raise Exception(
+                "file too large (%.0f MB > %d MB)" % (sz_mb, self.args.vc_maxmb)
+            )
+
+        if ".dur" in tags:
+            dur = tags[".dur"][1]
+            if dur > self.args.vc_maxdur:
+                raise Exception(
+                    "video too long (%.0f sec > %d sec)" % (dur, self.args.vc_maxdur)
+                )
+
+        crf = ("%d" % (self.args.q_vid,)).encode("ascii")
+        self.log("conv2 mp4 crf=%s" % (crf.decode("ascii"),), 6)
+
+        # fmt: off
+        cmd = [
+            b"ffmpeg",
+            b"-nostdin",
+            b"-v", b"error",
+            b"-hide_banner",
+            b"-i", fsenc(abspath),
+            b"-map", b"0:v:0",
+            b"-map", b"0:a:0?",
+            b"-sn", b"-dn",
+            b"-c:v", b"libx264",
+            b"-preset", b"veryfast",
+            b"-crf", crf,
+            b"-pix_fmt", b"yuv420p",
+            b"-vf", b"scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            b"-c:a", b"aac",
+            b"-b:a", b"128k",
+            b"-ac", b"2",
+            b"-movflags", b"+faststart",
+            b"-threads", b"1",
+            fsenc(tpath)
+        ]
+        # fmt: on
+        self._run_ff(cmd, vn, "vconvt", oom=600)
+
     def conv_opus(self, abspath: str, tpath: str, fmt: str, vn: VFS) -> None:
         if self.args.no_acode or not self.args.q_opus:
             raise Exception("disabled in server config")
@@ -1314,13 +1382,14 @@ class ThumbSrv(object):
             time.sleep(interval)
 
     def clean(self, histpath: str) -> int:
-        cfgi = cfga = ""
+        cfgi = cfga = cfgv = ""
         for vn in self.asrv.vfs.all_vols.values():
             if vn.histpath == histpath:
                 cfgi = self.volcfgi(vn)
                 cfga = self.volcfga(vn)
+                cfgv = self.volcfgv(vn)
                 break
-        for cfg, cat in ((cfgi, "th"), (cfga, "ac")):
+        for cfg, cat in ((cfgi, "th"), (cfga, "ac"), (cfgv, "vc")):
             if not cfg:
                 continue
             try:
@@ -1337,7 +1406,7 @@ class ThumbSrv(object):
             shutil.rmtree(zs)
 
         ret = 0
-        for cat in ["th", "ac"]:
+        for cat in ["th", "ac", "vc"]:
             top = os.path.join(histpath, cat)
             if not bos.path.isdir(top):
                 continue
@@ -1348,7 +1417,7 @@ class ThumbSrv(object):
 
     def _clean(self, cat: str, thumbpath: str) -> int:
         # self.log("cln {}".format(thumbpath))
-        exts = EXTS_TH if cat == "th" else EXTS_AC
+        exts = EXTS_TH if cat == "th" else EXTS_VC if cat == "vc" else EXTS_AC
         maxage = getattr(self.args, cat + "_maxage")
         now = time.time()
         prev_b64 = None

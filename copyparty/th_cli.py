@@ -8,7 +8,7 @@ import stat
 from .__init__ import TYPE_CHECKING
 from .authsrv import VFS
 from .bos import bos
-from .th_srv import EXTS_AC, H_PIL_JXL, H_PIL_WEBP, thumb_path
+from .th_srv import EXTS_AC, EXTS_VC, H_PIL_JXL, H_PIL_WEBP, thumb_path
 from .util import Cooldown, Pebkac
 
 if True:  # pylint: disable=using-constant-test
@@ -70,9 +70,15 @@ class ThumbCli(object):
             return None
 
         want_opus = fmt in EXTS_AC
+        want_vc = fmt in EXTS_VC
         is_au = ext in self.fmt_ffa
         is_vau = want_opus and ext in self.fmt_ffv
-        if is_au or is_vau:
+        if want_vc:
+            if self.args.no_vcode or not self.args.q_vid:
+                return None
+            if ext not in self.fmt_ffv:
+                return None
+        elif is_au or is_vau:
             if want_opus:
                 if self.args.no_acode:
                     return None
@@ -166,8 +172,8 @@ class ThumbCli(object):
             if self.cooldown.poke(tdir):
                 self.broker.say("thumbsrv.poke", tdir)
 
-            if want_opus:
-                # audio files expire individually
+            if want_opus or want_vc:
+                # audio/video files expire individually
                 if self.cooldown.poke(tpath):
                     self.broker.say("thumbsrv.poke", tpath)
 

@@ -2471,7 +2471,7 @@ class AuthSrv(object):
                 if k in vol.flags:
                     vol.flags[k] = int(vol.flags[k])
 
-            zs = "aconvt convt tail_fd tail_rate tail_tmax"
+            zs = "aconvt convt vconvt tail_fd tail_rate tail_tmax"
             for k in zs.split():
                 if k in vol.flags:
                     vol.flags[k] = float(vol.flags[k])
@@ -3222,6 +3222,7 @@ class AuthSrv(object):
                 "idp_login": self.args.idp_login,
                 "have_up2k_idx": "e2d" in vf,
                 "have_acode": not self.args.no_acode,
+                "have_vcode": not self.args.no_vcode and bool(self.args.q_vid),
                 "have_c2flac": self.args.allow_flac,
                 "have_c2wav": self.args.allow_wav,
                 "have_shr": self.args.shr,
