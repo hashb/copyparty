@@ -53,7 +53,8 @@ window.baguetteBox = (function () {
         loopB = null,
         url_ts = null,
         un_pp = 0,
-        resume_mp = false;
+        resume_mp = false,
+        need_refresh = false;
 
     var onFSC = function (e) {
         isFullscreen = !!document.fullscreenElement;
@@ -572,19 +573,31 @@ window.baguetteBox = (function () {
         var ff = findfile();
         if (!ff)
             return;
-        if (clgot(ebi('fdel'), 'hide'))
-            return toast.err(3, L.fd_eperm);
+
         var vp = ff[2][ff[1]].vp,
             xhr = new XHR();
+
         xhr.open('POST', vp + '?delete', true);
         xhr.onload = xhr.onerror = function () {
             if (this.status !== 200)
                 return toast.err(9, L.fd_err + unpre(this.responseText));
-            if (currentGallery.length > 1)
-                showRightImage();
-            else
-                hideOverlay();
-            treectl.goto();
+
+            need_refresh = true;
+
+            var idx = currentIndex,
+                dead = imagesElements.splice(idx, 1)[0];
+
+            currentGallery.splice(idx, 1);
+            if (dead && dead.parentNode)
+                dead.parentNode.removeChild(dead);
+
+            if (!currentGallery.length)
+                return hideOverlay();
+
+            if (idx >= currentGallery.length)
+                idx = currentGallery.length - 1;
+
+            show(idx);
         };
         xhr.send();
     }
@@ -849,6 +862,11 @@ window.baguetteBox = (function () {
             isOverlayVisible = false;
             unvid();
             unfig();
+
+            if (need_refresh) {
+                need_refresh = false;
+                treectl.goto();
+            }
         }, 250);
     }
 
