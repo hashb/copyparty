@@ -365,6 +365,7 @@ window.baguetteBox = (function () {
             ['V', 'video: toggle loop'],
             ['C', 'video: toggle auto-next'],
             ['<code>[</code>, <code>]</code>', 'video: loop start / end'],
+            ['D', 'delete file (no confirm)'],
         ],
             d = mknod('table', 'bbox-halp'),
             html = ['<tbody>'];
@@ -404,7 +405,7 @@ window.baguetteBox = (function () {
             setloop(1);
         else if (k == "]" || k == "BracketRight")
             setloop(2);
-        else if (e.shiftKey && kl != "r")
+        else if (e.shiftKey && kl != "r" && kl != "d")
             return;
         else if (k == "ArrowLeft" || k == "Left" || kl == "j")
             showLeftImage();
@@ -446,6 +447,8 @@ window.baguetteBox = (function () {
             rotn(e.shiftKey ? -1 : 1);
         else if (kl == "y")
             dlpic();
+        else if (k == "D")
+            delpic_nd();
         else
             return;
         return ev(e);
@@ -563,6 +566,27 @@ window.baguetteBox = (function () {
     function dlpic() {
         var url = addq(findfile()[3].href, 'cache');
         dl_file(url);
+    }
+
+    function delpic_nd() {
+        var ff = findfile();
+        if (!ff)
+            return;
+        if (clgot(ebi('fdel'), 'hide'))
+            return toast.err(3, L.fd_eperm);
+        var vp = ff[2][ff[1]].vp,
+            xhr = new XHR();
+        xhr.open('POST', vp + '?delete', true);
+        xhr.onload = xhr.onerror = function () {
+            if (this.status !== 200)
+                return toast.err(9, L.fd_err + unpre(this.responseText));
+            if (currentGallery.length > 1)
+                showRightImage();
+            else
+                hideOverlay();
+            treectl.goto();
+        };
+        xhr.send();
     }
 
     function selbg() {
