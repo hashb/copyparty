@@ -402,10 +402,21 @@ class SvcHub(object):
             self.log("thumb", msg, c=6)
             args.no_acode = True
 
+        if not args.no_vcode and args.no_thumb:
+            msg = "setting --no-vcode because --no-thumb (sorry)"
+            self.log("thumb", msg, c=6)
+            args.no_vcode = True
+
         if not args.no_acode and (not HAVE_FFMPEG or not HAVE_FFPROBE):
             msg = "setting --no-acode because either FFmpeg or FFprobe is not available"
             self.log("thumb", msg, c=6)
             args.no_acode = True
+            want_ff = True
+
+        if not args.no_vcode and (not HAVE_FFMPEG or not HAVE_FFPROBE):
+            msg = "setting --no-vcode because either FFmpeg or FFprobe is not available"
+            self.log("thumb", msg, c=6)
+            args.no_vcode = True
             want_ff = True
 
         if want_ff and ANYWIN:
@@ -421,7 +432,7 @@ class SvcHub(object):
                 k: v for k, v in args.au_unpk.items() if v.split(".")[0] not in zss
             }
 
-        args.th_poke = min(args.th_poke, args.th_maxage, args.ac_maxage)
+        args.th_poke = min(args.th_poke, args.th_maxage, args.ac_maxage, args.vc_maxage)
 
         zms = ""
         if not args.https_only:

@@ -165,6 +165,7 @@ H_CONN_CLOSE = "Connection: Close"
 
 RSS_SORT = {"m": "mt", "u": "at", "n": "fn", "s": "sz"}
 ACODE2_FMT = set(["opus", "owa", "caf", "mp3", "flac", "wav"])
+VCODE2_FMT = set(["mp4"])
 IDX_HTML = set(["index.htm", "index.html"])
 
 A_FILE = os.stat_result(
@@ -6854,7 +6855,7 @@ class HttpCli(object):
 
                 if th_fmt == "p":
                     raise Pebkac(404)
-                elif th_fmt in ACODE2_FMT:
+                elif th_fmt in ACODE2_FMT or th_fmt in VCODE2_FMT:
                     raise Pebkac(415)
 
                 return self.tx_ico(rem)

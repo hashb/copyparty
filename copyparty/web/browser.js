@@ -1453,6 +1453,19 @@ var mpl = (function () {
 		return addq(url, 'th=' + r.ac2);
 	};
 
+	var re_vid_xcode = /\.(mkv|avi|flv|wmv|asf|ogm|rm|ts|mts|vob|nut|mpg|mpeg|3gp)$/i;
+
+	r.vcode = function (url) {
+		if (!window.have_vcode)
+			return url;
+
+		var cs = url.split('?')[0];
+		if (re_vid_xcode.exec(cs))
+			return addq(url, 'th=mp4');
+
+		return url;
+	};
+
 	r.set_ac2 = function () {
 		r.init_ac2(this.getAttribute('id').split('ac2')[1]);
 	};

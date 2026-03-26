@@ -1751,6 +1751,12 @@ def add_transcoding(ap):
     ap2.add_argument("--no-acode", action="store_true", help="disable audio transcoding")
     ap2.add_argument("--no-bacode", action="store_true", help="disable batch audio transcoding by folder download (zip/tar)")
     ap2.add_argument("--ac-maxage", metavar="SEC", type=int, default=86400, help="delete cached transcode output after \033[33mSEC\033[0m seconds")
+    ap2.add_argument("--q-vid", metavar="CRF", type=int, default=23, help="video transcoding quality (x264 CRF); lower=better; set 0 to disable")
+    ap2.add_argument("--no-vcode", action="store_true", help="disable video transcoding")
+    ap2.add_argument("--vc-convt", metavar="SEC", type=float, default=1800.0, help="video transcode timeout in seconds (volflag=vconvt)")
+    ap2.add_argument("--vc-maxage", metavar="SEC", type=int, default=43200, help="delete cached video transcode output after \033[33mSEC\033[0m seconds")
+    ap2.add_argument("--vc-maxdur", metavar="SEC", type=int, default=7200, help="refuse to transcode videos longer than \033[33mSEC\033[0m seconds")
+    ap2.add_argument("--vc-maxmb", metavar="MB", type=int, default=2048, help="refuse to transcode video files larger than \033[33mMB\033[0m megabytes")
 
 
 def add_tail(ap):

@@ -86,6 +86,7 @@ def vf_vmap() -> dict[str, str]:
     """argv-to-volflag: simple values"""
     ret = {
         "ac_convt": "aconvt",
+        "vc_convt": "vconvt",
         "no_hash": "nohash",
         "no_idx": "noidx",
         "re_maxage": "scan",
@@ -312,6 +313,7 @@ flagcats = {
         "th_qvx=40": "jxl thumbnail quality (10~90)",
         "convt": "convert-to-image timeout in seconds",
         "aconvt": "convert-to-audio timeout in seconds",
+        "vconvt": "convert-to-video timeout in seconds",
         "th_spec_p=1": "make spectrograms? 0=never 1=fallback 2=always",
         "ext_th=s=/b.png": "use /b.png as thumbnail for file-extension s",
     },
